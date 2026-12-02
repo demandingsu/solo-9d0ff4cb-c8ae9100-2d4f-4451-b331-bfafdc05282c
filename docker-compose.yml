@@ -1,0 +1,10 @@
+services:
+  web:
+    build: .
+    image: gallery-layout:latest
+    container_name: gallery-layout
+    ports:
+      - "8000:8000"
+    environment:
+      SECRET_KEY: "change-me-in-production"
+    restart: unless-stopped
