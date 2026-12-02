@@ -171,6 +171,8 @@ def solve(wall_width, points, shows):
                 {
                     "index": painting_idx,
                     "width": painting.width,
+                    "pin": painting.pin,
+                    "manual": bool(painting.pin),
                     "point_id": pt.id,
                     "point_index": point_idx,
                     "x": pt.x,

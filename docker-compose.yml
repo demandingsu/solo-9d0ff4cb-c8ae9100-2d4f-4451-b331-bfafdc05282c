@@ -7,4 +7,12 @@ services:
       - "8000:8000"
     environment:
       SECRET_KEY: "change-me-in-production"
+      # 联排记录（表单快照 + 同次打孔单）的共享文件目录；
+      # 两个 gunicorn worker 同容器共享，命名卷保证重建容器后仍可恢复。
+      GALLERY_STATE_DIR: "/app/state"
+    volumes:
+      - gallery-state:/app/state
     restart: unless-stopped
+
+volumes:
+  gallery-state:

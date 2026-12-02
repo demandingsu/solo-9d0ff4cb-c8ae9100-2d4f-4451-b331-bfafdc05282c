@@ -61,6 +61,10 @@ button:hover, .btn:hover { border-color: var(--brand); }
 .flash { padding: 11px 14px; border-radius: 8px; margin: 12px 0; font-size: 14px; }
 .flash.ok { background: #e7f6ec; border: 1px solid #b5e0c3; color: var(--green); }
 .flash.error { background: #fdecea; border: 1px solid #f3c2bc; color: var(--red); }
+.flash.warn { background: #fff6e5; border: 1px solid #f0d49a; color: #8a5a00; }
+.flash.info { background: #eaf1fe; border: 1px solid #c2d4f7; color: var(--brand); }
+.flash.persistent { margin-top: 0; }
+.flash .hint { font-weight: 400; }
 .tag {
   display: inline-block;
   padding: 3px 10px;
@@ -71,6 +75,11 @@ button:hover, .btn:hover { border-color: var(--brand); }
 }
 .tag.red { background: #fdecea; color: var(--red); }
 .tag.green { background: #e7f6ec; color: var(--green); }
+.tag.blue { background: #e8eefc; color: var(--brand); }
+.tag.gray { background: #eef1f6; color: var(--muted); }
+.record-meta { font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
+.record-meta code { background: #eef1f6; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+.pin-select[data-pin-state="manual"] { border-color: var(--brand); background: #f5f8ff; }
 .summary { margin-bottom: 12px; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
@@ -84,6 +93,7 @@ circle.hole { fill: var(--green); }
 circle.new { fill: var(--red); stroke: var(--red); }
 .newline { stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 4 3; }
 rect.frame { stroke-width: 1.5; fill: rgba(36, 86, 214, .08); }
+rect.frame.manual { stroke-width: 2.6; }
 rect.frame.reuse { stroke: var(--green); fill: rgba(30, 132, 73, .10); }
 rect.frame.new { stroke: var(--brand); }
 .svg-label { font-size: 11px; fill: var(--muted); }

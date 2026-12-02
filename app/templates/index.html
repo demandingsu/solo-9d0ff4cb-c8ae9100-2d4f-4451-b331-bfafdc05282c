@@ -17,14 +17,19 @@
     {% endfor %}
   {% endwith %}
 
-  {% set form_data = echo or sample %}
-  <form method="post" id="plan-form">
+  {% if record and not record.ok and record.error %}
+    <div class="flash error persistent">上次提交未能联排，旧打孔单已撤下：{{ record.error }}
+      <span class="hint">（表单已保留，修改后重新联排即可；点「清空表单」可全部重置。）</span>
+    </div>
+  {% endif %}
+
+  <form method="post" id="plan-form" autocomplete="off">
     <section class="card">
       <h2>1. 墙面与挂点</h2>
       <div class="row wall-row">
         <label>墙宽
           <input type="number" name="wall_width" id="wall_width" min="0" step="any" required
-                 value="{{ form_data.wall_width if form_data else '' }}">
+                 value="{{ view.wall_width }}">
         </label>
         <span class="hint">单位与画宽一致（推荐厘米）；挂点最多 16 个，空白行自动忽略。</span>
       </div>
@@ -32,13 +37,13 @@
         <thead><tr><th>挂点序号</th><th>距左端位置</th><th>该位置已有孔</th></tr></thead>
         <tbody>
         {% for i in range(16) %}
-          {% set pt = form_data.points[i] if form_data and i < form_data.points|length else None %}
+          {% set pt = view.point_slots[i] %}
           <tr class="point-row" data-row="{{ i }}">
             <td class="ord">第 <span class="point-ord">{{ i + 1 }}</span> 个</td>
             <td><input type="number" step="any" class="point-x" name="point_x_{{ i }}"
-                       value="{{ pt.x if pt else '' }}"></td>
+                       value="{{ pt.x }}"></td>
             <td class="center"><input type="checkbox" class="point-hole" name="point_hole_{{ i }}"
-                       {% if pt and pt.has_hole %}checked{% endif %}></td>
+                       {% if pt.has_hole %}checked{% endif %}></td>
           </tr>
         {% endfor %}
         </tbody>
@@ -46,30 +51,36 @@
     </section>
 
     {% for si in range(2) %}
-      {% set sh = form_data.shows[si] if form_data else None %}
+      {% set sh = view.shows[si] %}
       <section class="card">
         <h2>{{ loop.index }}. {{ '首展' if si == 0 else '次展' }}信息</h2>
         <div class="row">
           <label>展名
             <input type="text" name="show_name_{{ si }}"
-                   value="{{ sh.name if sh else ('首展' if si == 0 else '次展') }}">
+                   value="{{ sh.name }}">
           </label>
-          <span class="hint">每档最多 4 幅画，从左到右录入；空白行忽略。可指定某幅画的挂点。</span>
+          <span class="hint">每档最多 4 幅画，从左到右录入；空白行忽略。可指定某幅画的挂点，不指定则交给系统选点。</span>
         </div>
         <table class="grid">
           <thead><tr><th>画序（从左到右）</th><th>画宽</th><th>指定挂点</th></tr></thead>
           <tbody>
           {% for pi in range(4) %}
-            {% set paint = sh.paintings[pi] if sh and pi < sh.paintings|length else None %}
+            {% set paint = sh.paintings[pi] %}
             <tr>
               <td>第 {{ pi + 1 }} 幅</td>
               <td><input type="number" step="any" name="paint_width_{{ si }}_{{ pi }}"
-                         value="{{ paint.width if paint else '' }}"></td>
+                         value="{{ paint.width }}"></td>
               <td>
                 <select name="paint_pin_{{ si }}_{{ pi }}" class="pin-select"
                         data-si="{{ si }}" data-pi="{{ pi }}"
-                        data-selected="{{ paint.pin if paint and paint.pin else '' }}">
-                  <option value="">不指定（自动选点）</option>
+                        data-selected="{{ paint.pin }}">
+                  <option value="" {% if not paint.pin %}selected{% endif %}>不指定（自动选点）</option>
+                  {% for pp in view.pin_points %}
+                    <option value="{{ pp.ord }}"
+                      {% if paint.pin == pp.ord|string %}selected{% endif %}>
+                      第 {{ pp.ord + 1 }} 号挂点（{{ pp.x }}）{% if paint.pin == pp.ord|string %}· 手选{% endif %}
+                    </option>
+                  {% endfor %}
                 </select>
               </td>
             </tr>
@@ -82,13 +93,18 @@
     <div class="actions">
       <button type="submit" class="primary">重新联排</button>
       <a class="btn" href="/?sample=1">填入示例数据</a>
-      <a class="btn" href="/">清空表单</a>
+      <a class="btn" id="clear-form" href="/?clear=1">清空表单</a>
     </div>
   </form>
 
   {% if plan %}
-  <section class="card result">
+  <section class="card result" id="result-card"
+           data-record-id="{{ record.id if record else '' }}">
     <h2>联排结果</h2>
+    {% if record %}
+    <p class="record-meta">本次联排记录 <code>{{ record.id[:8] }}</code> · 提交于 {{ record.saved_label }}
+      · 下方表单回填与打孔单来自<strong>同一次提交</strong>，刷新或重开页面都会一起恢复。</p>
+    {% endif %}
     <div class="summary">
       <span class="tag red">新增孔 {{ plan.new_hole_count }} 个</span>
       <span class="tag green">复用已有孔 {{ plan.reused_hole_count }} 个</span>
@@ -113,11 +129,11 @@
         {% for p in sh.paintings %}
           {% set x = pad + p.left * scale %}{% set w = p.width * scale %}
           <rect x="{{ fx(x) }}" y="{{ y }}" width="{{ fx(w) }}" height="44" rx="4"
-                class="frame {{ 'reuse' if p.has_hole else 'new' }}"/>
+                class="frame {{ 'reuse' if p.has_hole else 'new' }} {{ 'manual' if p.manual else '' }}"/>
           <line x1="{{ fx(pad + p.x * scale) }}" y1="{{ y - 4 }}" x2="{{ fx(pad + p.x * scale) }}" y2="{{ y + 48 }}"
                 class="{{ 'hole' if p.has_hole else 'newline' }}"/>
           <text x="{{ fx(x + w / 2) }}" y="{{ y + 27 }}" text-anchor="middle" class="frame-label">
-            {{ loop.index }}# 宽{{ p.width|round(1) }}</text>
+            {{ loop.index }}# 宽{{ p.width|round(1) }}{{ '·手选' if p.manual else '' }}</text>
         {% endfor %}
       {% endfor %}
       <text x="{{ pad - 8 }}" y="236" text-anchor="end" class="svg-label">打孔单</text>
@@ -134,13 +150,16 @@
       <div>
         <h3>{{ sh.name }} · 挂画位置</h3>
         <table class="grid out">
-          <thead><tr><th>画序</th><th>画宽</th><th>挂点</th><th>画框区间</th><th>孔况</th></tr></thead>
+          <thead><tr><th>画序</th><th>画宽</th><th>挂点</th><th>指定方式</th><th>画框区间</th><th>孔况</th></tr></thead>
           <tbody>
           {% for p in sh.paintings %}
             <tr>
               <td>第 {{ p.index + 1 }} 幅</td>
               <td>{{ p.width|round(2) }}</td>
               <td>{{ p.point_index + 1 }} 号（{{ p.x|round(2) }}）</td>
+              <td>
+                {% if p.manual %}<span class="tag blue">原来手选</span>{% else %}<span class="tag gray">系统选点</span>{% endif %}
+              </td>
               <td>[{{ p.left|round(2) }}, {{ p.right|round(2) }}]</td>
               <td>{% if p.has_hole %}<span class="tag green">已有孔</span>{% else %}<span class="tag red">新增孔</span>{% endif %}</td>
             </tr>
@@ -163,7 +182,7 @@
           <td>
             {% for sh in plan.shows %}
               {% for p in sh.paintings if p.point_index == pt.index %}
-                {{ sh.name }}第 {{ p.index + 1 }} 幅{% if not loop.last %}；{% endif %}
+                {{ sh.name }}第 {{ p.index + 1 }} 幅{% if p.manual %}（手选）{% endif %}{% if not loop.last %}；{% endif %}
               {% endfor %}
             {% endfor %}
           </td>
